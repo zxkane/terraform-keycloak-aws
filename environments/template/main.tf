@@ -21,12 +21,13 @@ module "terraform_state_backend" {
 }
 
 module "network" {
-  count        = var.enable_network ? 1 : 0
-  source       = "../../modules/network"
-  private_cidr = var.private_cidr
-  public_cidr  = var.public_cidr
-  tags         = var.tags
-  vpc_cidr     = var.vpc_cidr
+  count            = var.enable_network ? 1 : 0
+  source           = "../../modules/network"
+  private_cidr     = var.private_cidr
+  public_cidr      = var.public_cidr
+  tags             = var.tags
+  use_regional_nat = var.use_regional_nat
+  vpc_cidr         = var.vpc_cidr
 }
 
 data "aws_subnet" "selected" {

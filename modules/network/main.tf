@@ -24,8 +24,9 @@ resource "aws_internet_gateway" "main" {
   tags   = var.tags
 }
 
+# --- Zonal NAT Gateways (default, one per AZ) ---
 resource "aws_nat_gateway" "main" {
-  count         = 2
+  count         = var.use_regional_nat ? 0 : 2
   subnet_id     = element(aws_subnet.public[*].id, count.index)
   allocation_id = element(aws_eip.nat[*].id, count.index)
   depends_on    = [aws_internet_gateway.main]
@@ -33,12 +34,38 @@ resource "aws_nat_gateway" "main" {
 }
 
 resource "aws_eip" "nat" {
-  count      = 2
+  count      = var.use_regional_nat ? 0 : 2
   domain     = "vpc"
   depends_on = [aws_internet_gateway.main]
   tags       = var.tags
 }
 
+# --- Regional NAT Gateway (single NAT, auto cross-AZ) ---
+resource "aws_nat_gateway" "regional" {
+  count             = var.use_regional_nat ? 1 : 0
+  connectivity_type = "public"
+  availability_mode = "regional"
+  vpc_id            = aws_vpc.main.id
+  depends_on        = [aws_internet_gateway.main]
+  tags              = var.tags
+
+  dynamic "availability_zone_address" {
+    for_each = range(2)
+    content {
+      availability_zone = element(data.aws_availability_zones.available.names, availability_zone_address.value)
+      allocation_ids    = [aws_eip.regional_nat[availability_zone_address.value].id]
+    }
+  }
+}
+
+resource "aws_eip" "regional_nat" {
+  count      = var.use_regional_nat ? 2 : 0
+  domain     = "vpc"
+  depends_on = [aws_internet_gateway.main]
+  tags       = var.tags
+}
+
+# --- Route Tables ---
 resource "aws_route_table" "public" {
   vpc_id = aws_vpc.main.id
   tags   = var.tags
@@ -56,7 +83,7 @@ resource "aws_route_table" "private" {
 
   route {
     cidr_block     = "0.0.0.0/0"
-    nat_gateway_id = element(aws_nat_gateway.main[*].id, count.index)
+    nat_gateway_id = var.use_regional_nat ? aws_nat_gateway.regional[0].id : element(aws_nat_gateway.main[*].id, count.index)
   }
 }
 
