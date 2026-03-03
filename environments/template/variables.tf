@@ -130,6 +130,12 @@ variable "enable_network" {
   default     = true
 }
 
+variable "use_regional_nat" {
+  description = "Use a single Regional NAT Gateway instead of per-AZ zonal NAT Gateways (requires AWS provider >= 5.82)"
+  type        = bool
+  default     = false
+}
+
 variable "encryption_configuration" {
   type = object({
     encryption_type = string
